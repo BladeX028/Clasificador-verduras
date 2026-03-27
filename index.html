@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Clasificador de Verduras</title>
+
+    <!-- TensorFlow -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #4CAF50, #8BC34A);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0px 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            width: 350px;
+        }
+
+        h1 {
+            color: #4CAF50;
+        }
+
+        input {
+            display: none;
+        }
+
+        label {
+            display: inline-block;
+            padding: 12px 20px;
+            background: #4CAF50;
+            color: white;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        label:hover {
+            background: #388E3C;
+        }
+
+        /* 🟢 CONTENEDOR DE IMAGEN */
+        .image-container {
+            width: 224px;
+            height: 224px;
+            margin: 20px auto;
+            border-radius: 15px;
+            overflow: hidden;
+            background: #eee;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+
+        /* 🔄 SPINNER */
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid #ddd;
+            border-top: 5px solid #4CAF50;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            display: none;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #result {
+            font-size: 20px;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        .confidence {
+            font-size: 16px;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="card">
+    <h1>🥦 Clasificador de Verduras</h1>
+
+    <label for="imageUpload">📷 Subir Imagen</label>
+    <input type="file" id="imageUpload" accept="image/*">
+
+    <!-- Imagen centrada -->
+    <div class="image-container">
+        <img id="preview">
+    </div>
+
+    <!-- Spinner -->
+    <div class="spinner" id="spinner"></div>
+
+    <!-- Resultado -->
+    <div id="result"></div>
+</div>
+
+<script>
+const URL_MODEL = "./model/";
+
+let model;
+
+// Cargar modelo
+async function init() {
+    model = await tmImage.load(
+        URL_MODEL + "model.json",
+        URL_MODEL + "metadata.json"
+    );
+}
+
+init();
+
+document.getElementById("imageUpload").addEventListener("change", function(event) {
+
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const img = document.getElementById("preview");
+    const spinner = document.getElementById("spinner");
+    const result = document.getElementById("result");
+
+    // Mostrar imagen
+    img.src = window.URL.createObjectURL(file);
+    img.style.display = "block";
+
+    // Limpiar resultado anterior
+    result.innerHTML = "";
+
+    img.onload = async function() {
+
+        if (!model) {
+            alert("⏳ Espera a que cargue el modelo");
+            return;
+        }
+
+        // Mostrar spinner
+        spinner.style.display = "block";
+
+        try {
+            const prediction = await model.predict(img);
+
+            let best = prediction[0];
+
+            for (let i = 1; i < prediction.length; i++) {
+                if (prediction[i].probability > best.probability) {
+                    best = prediction[i];
+                }
+            }
+
+            // Ocultar spinner
+            spinner.style.display = "none";
+
+            // Mostrar resultado
+            result.innerHTML =
+                best.className + "<br>" +
+                "<span class='confidence'>Confianza: " + (best.probability * 100).toFixed(2) + "%</span>";
+
+        } catch (error) {
+            spinner.style.display = "none";
+            console.error(error);
+        }
+    };
+});
+</script>
+
+</body>
+</html>
